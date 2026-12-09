@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf-token" content="{{ csrf_token }}">
+<title>{% block title %}AP Invoice Automation{% endblock %}</title>
+<style>
+:root {
+  --navy: #14263d; --navy-2: #1d3454; --blue: #1a6fd1; --blue-dark: #1459ac; --blue-soft: #e7f0fb;
+  --bg: #f2f4f7; --panel: #ffffff; --line: #d9dee5; --line-soft: #e8ebf0; --text: #27323f; --muted: #667385;
+  --ok: #1e8a4c; --ok-bg: #e5f4eb; --warn: #a96300; --warn-bg: #fdf3df; --bad: #c0392b; --bad-bg: #fbe9e7;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; display: flex; flex-direction: column; overflow: hidden; }
+h1, h2, h3 { margin: 0; font-weight: 600; }
+h2 { font-size: 14px; }
+h3 { font-size: 13px; margin: 18px 0 6px; }
+a { color: var(--blue); }
+button, select, input { font: inherit; color: inherit; }
+button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Top bar */
+.topbar { flex: none; height: 48px; background: var(--navy); color: #fff; display: flex; align-items: center; gap: 16px; padding: 0 16px; }
+.brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.brand strong { font-size: 15px; font-weight: 600; letter-spacing: 0.01em; white-space: nowrap; }
+.brand span.sub { color: #a9b8cc; font-size: 12px; white-space: nowrap; }
+.env { background: #f2a93b; color: #2a1c00; font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; padding: 1px 6px; border-radius: 2px; }
+.topbar .grow { flex: 1; }
+.top-dots { display: flex; align-items: center; gap: 8px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: #8a97a8; display: inline-block; border: 1px solid rgba(255,255,255,0.35); }
+.dot.ok { background: #3fc77a; }
+.dot.bad { background: #ef5b4c; }
+.dot.wait { background: #f2a93b; }
+.who { color: #c8d3e2; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px; }
+.btn-top { background: transparent; color: #fff; border: 1px solid #52698a; border-radius: 3px; padding: 5px 12px; cursor: pointer; font-weight: 600; }
+.btn-top:hover { background: var(--navy-2); }
+
+/* Buttons and forms */
+button.primary { background: var(--blue); color: #fff; border: 1px solid var(--blue); border-radius: 3px; padding: 7px 16px; font-weight: 600; cursor: pointer; }
+button.primary:hover:not(:disabled) { background: var(--blue-dark); }
+button.quiet { background: #fff; color: var(--text); border: 1px solid #b9c2ce; border-radius: 3px; padding: 6px 12px; font-weight: 600; cursor: pointer; }
+button.quiet:hover:not(:disabled) { background: #f4f6f9; }
+.fields { display: flex; flex-wrap: wrap; gap: 10px 16px; margin: 10px 0; }
+.fields label, form.schedule label { display: grid; gap: 3px; font-size: 12px; color: var(--muted); font-weight: 600; }
+.fields input[type=text], form.schedule select, form.schedule input[type=number], form.schedule input[type=time] { padding: 6px 8px; border: 1px solid #b9c2ce; border-radius: 3px; background: #fff; color: var(--text); font-weight: 400; min-width: 220px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 10px; }
+form.schedule { display: grid; gap: 10px; max-width: 420px; }
+form.schedule label.check { display: flex; align-items: center; gap: 8px; font-weight: 400; color: var(--text); }
+form.schedule input[type=number], form.schedule input[type=time], form.schedule select { min-width: 0; }
+
+/* Panels and text */
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 14px 16px; margin-bottom: 14px; }
+.panel > h2 { margin-bottom: 6px; }
+.muted { color: var(--muted); margin: 4px 0 0; }
+.small-print { font-size: 12px; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+.good-text { color: var(--ok); font-weight: 600; }
+.bad-text { color: var(--bad); font-weight: 600; }
+.warn-text, .warn { color: var(--warn); font-weight: 600; }
+.notice { border: 1px solid #ecd49b; border-left: 3px solid var(--warn); background: var(--warn-bg); border-radius: 3px; padding: 9px 12px; margin: 10px 0; }
+.notice p { margin: 0 0 6px; }
+.notice p:last-child { margin: 0; }
+.error { border: 1px solid #efc2bc; border-left: 3px solid var(--bad); background: var(--bad-bg); border-radius: 3px; padding: 9px 12px; margin: 0 0 12px; }
+.flash { flex: none; padding: 8px 16px; background: var(--blue-soft); border-bottom: 1px solid #bcd3ef; }
+.flash.warn { background: var(--warn-bg); border-bottom-color: #ecd49b; color: var(--text); font-weight: 400; }
+.tag { display: inline-block; border-radius: 2px; padding: 1px 7px; font-size: 11px; font-weight: 600; border: 1px solid var(--line); color: var(--muted); background: #fff; white-space: nowrap; }
+.tag.done, .tag.good { color: var(--ok); border-color: #a8d8bc; background: var(--ok-bg); }
+.tag.failed, .tag.badtag { color: var(--bad); border-color: #e8b4ad; background: var(--bad-bg); }
+.tag.running { color: var(--blue); border-color: #a9c8ee; background: var(--blue-soft); }
+.tag.warntag { color: var(--warn); border-color: #ecd49b; background: var(--warn-bg); }
+
+/* Tables */
+.table-wrap { overflow-x: auto; margin-top: 10px; border: 1px solid var(--line); border-radius: 3px; background: #fff; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line-soft); white-space: nowrap; vertical-align: top; }
+th { background: #f6f8fa; color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; border-bottom: 1px solid var(--line); }
+tr:last-child td { border-bottom: 0; }
+td.ok { background: var(--ok-bg); }
+td.bad { background: var(--bad-bg); }
+td small { display: block; color: var(--muted); font-size: 11px; }
+td.wrap, th.wrap { white-space: normal; min-width: 130px; }
+.summary-strip { display: flex; flex-wrap: wrap; gap: 0; margin: 10px 0 0; border: 1px solid var(--line); border-radius: 3px; background: #fff; }
+.summary-strip > div { padding: 8px 18px; border-right: 1px solid var(--line-soft); }
+.summary-strip > div:last-child { border-right: 0; }
+.summary-strip strong { font-size: 20px; font-weight: 600; display: block; line-height: 1.2; }
+.summary-strip span { color: var(--muted); font-size: 11.5px; }
+details { margin: 6px 0; }
+summary { cursor: pointer; font-weight: 600; }
+.log { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; background: #fff; border: 1px solid var(--line); border-radius: 3px; padding: 8px 10px; max-height: 170px; overflow-y: auto; white-space: pre-wrap; color: var(--muted); margin-top: 6px; }
+
+/* Connection status blocks */
+.conn-grid { display: grid; gap: 8px; }
+.conn-item { display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 3px; background: #fff; }
+.conn-item .dot { margin-top: 4px; flex: none; border-color: transparent; }
+.conn-item .state { font-weight: 600; }
+.conn-item.ok .state { color: var(--ok); }
+.conn-item.bad .state { color: var(--bad); }
+.conn-detail { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.conn-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
+.stamp { color: var(--muted); font-size: 12px; }
+
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 10px 12px; }
+.card h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin-bottom: 4px; }
+.big { font-size: 22px; font-weight: 600; margin: 0; line-height: 1.2; }
+.big.small { font-size: 14px; }
+.state-running, .state-requested { color: var(--blue); }
+.state-success { color: var(--ok); }
+.state-failed, .state-crashed { color: var(--bad); }
+.counts { display: flex; flex-wrap: wrap; gap: 6px 18px; list-style: none; margin: 4px 0 0; padding: 0; color: var(--muted); }
+.counts strong { color: var(--text); font-size: 15px; }
+.errors { margin: 0; padding-left: 18px; color: var(--bad); }
+.links a { margin-right: 14px; }
+.asof { text-align: right; }
+.pill { font-weight: 600; }
+
+button.primary.danger { background: var(--bad); border-color: var(--bad); }
+button.primary.danger:hover:not(:disabled) { background: #a02e22; }
+
+/* Page layout */
+body { overflow: auto; display: block; }
+.stage { padding: 18px 24px 24px; }
+.stage-inner { max-width: 1280px; margin: 0 auto; }
+.cols { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(320px, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 960px) { .cols { grid-template-columns: 1fr; } }
+.env.production { background: #ef5b4c; color: #fff; }
+.controls form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 10px; margin-top: 10px; }
+.controls input[type=text] { padding: 6px 8px; border: 1px solid #b9c2ce; border-radius: 3px; min-width: 260px; }
+.paused-banner { border: 1px solid #efc2bc; border-left: 4px solid var(--bad); background: var(--bad-bg); padding: 10px 12px; border-radius: 3px; font-weight: 600; margin-bottom: 14px; }
+.approval { border-top: 1px solid var(--line-soft); padding: 10px 0; }
+.approval:first-of-type { border-top: 0; }
+@media (max-width: 720px) {
+  .brand span.sub, .who { display: none; }
+  .stage { padding: 12px; }
+  .cards { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body data-status-url="{% url 'dashboard:status' %}">
+
+<header class="topbar">
+  <div class="brand">
+    <strong>Vineyard Brokerage</strong>
+    <span class="sub">AP Invoice Automation</span>
+    <span class="env{% if tms_mode == 'PRODUCTION' %} production{% endif %}">{{ tms_mode }}</span>
+  </div>
+  <div class="grow"></div>
+  <div class="top-dots" aria-label="Connection status">
+    <span class="dot wait" data-conn-dot="claude" title="Claude API: not checked"><span class="sr">Claude API</span></span>
+    <span class="dot wait" data-conn-dot="turvo" title="Turvo API: not checked"><span class="sr">Turvo API</span></span>
+  </div>
+  <div class="who">{{ user }}{% if admin %} (administrator){% endif %}</div>
+</header>
+
+{% if message %}<div class="flash {{ message_level }}" role="alert">{{ message }}</div>{% endif %}
+
+{% block content %}{% endblock %}
+
+<style>.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }</style>
+<script>
+(function () {
+  var token = document.querySelector('meta[name="csrf-token"]').content;
+  var names = { claude: "Claude API", turvo: "Turvo API" };
+  var last = null, checking = false, stamp = "";
+
+  function paintItem(item, kind, text, detail) {
+    var key = item.getAttribute("data-conn");
+    item.className = "conn-item " + kind;
+    item.querySelector(".state").textContent = names[key] + ": " + text;
+    item.querySelector(".conn-detail").textContent = detail || "";
+  }
+  function repaint() {
+    ["claude", "turvo"].forEach(function (key) {
+      var kind = "wait", text = "not checked", detail = "";
+      if (checking) { text = "checking"; }
+      else if (last && last[key]) {
+        var info = last[key];
+        kind = info.ok ? "ok" : "bad";
+        text = info.ok ? "connected" : "not connected";
+        detail = info.detail + " (" + info.ms + " ms)";
+      } else if (last) { kind = "bad"; text = "unknown"; detail = "The page could not run the check."; }
+      document.querySelectorAll('[data-conn="' + key + '"]').forEach(function (item) { paintItem(item, kind, text, detail); });
+      document.querySelectorAll('[data-conn-dot="' + key + '"]').forEach(function (dot) {
+        dot.className = "dot " + kind;
+        dot.title = names[key] + ": " + text;
+      });
+    });
+    document.querySelectorAll(".conn-stamp").forEach(function (el) { el.textContent = stamp; });
+    document.querySelectorAll(".conn-refresh").forEach(function (button) { button.disabled = checking; });
+  }
+  function check() {
+    checking = true; stamp = "Checking both connections..."; repaint();
+    fetch("{% url 'dashboard:connections' %}", { method: "POST", headers: { "X-CSRFToken": token }, credentials: "same-origin" })
+      .then(function (response) { if (!response.ok) { throw new Error("status " + response.status); } return response.json(); })
+      .then(function (data) { last = data; stamp = "Checked " + new Date().toLocaleTimeString(); })
+      .catch(function () { last = {}; stamp = "Check failed " + new Date().toLocaleTimeString(); })
+      .then(function () { checking = false; repaint(); });
+  }
+  document.addEventListener("click", function (event) {
+    if (event.target.closest(".conn-refresh")) { check(); }
+  });
+
+  var statusBox = document.getElementById("status");
+  function loadStatus() {
+    fetch(document.body.getAttribute("data-status-url"), { credentials: "same-origin" })
+      .then(function (response) { return response.ok ? response.text() : null; })
+      .then(function (html) { if (html && statusBox) { statusBox.innerHTML = html; } })
+      .catch(function () {});
+  }
+  if (statusBox) { setInterval(function () { if (!document.hidden) { loadStatus(); } }, 15000); }
+  repaint();
+  check();
+})();
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

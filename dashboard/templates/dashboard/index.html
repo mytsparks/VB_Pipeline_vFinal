@@ -1,0 +1,102 @@
+{% extends "dashboard/base.html" %}
+{% block title %}AP Invoice Automation{% endblock %}
+{% block content %}
+<main class="stage"><div class="stage-inner">
+  {% if status.writes.paused %}
+  <div class="paused-banner" role="alert">Writes are paused. Nothing is sent to the TMS.{% if status.writes.reason %} Reason: {{ status.writes.reason }}.{% endif %}{% if status.writes.changed %} ({{ status.writes.changed }}){% endif %}</div>
+  {% endif %}
+  <div class="cols">
+    <div>
+      <section class="panel controls" aria-label="Phase and writes">
+        <h2>Phase and writes</h2>
+        <p class="muted">Phase: <strong>{{ status.phase }}</strong>. The step is set with PIPELINE_PHASE (1 to 6) in the app settings and can only be changed there.</p>
+        {% if status.writes.allowed_by_phase %}
+          <p class="muted">Writes today: {{ status.writes.today }} of {{ status.writes.per_day }} (at most {{ status.writes.per_run }} per run).</p>
+        {% else %}
+          <p class="muted">This phase does not write to the TMS.</p>
+        {% endif %}
+        {% if admin %}
+          {% if status.writes.paused %}
+          <form method="post" action="{% url 'dashboard:writes' %}">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="resume">
+            <label class="muted">Reason for resuming <input type="text" name="reason" required maxlength="300"></label>
+            <button type="submit" class="primary">Resume writes</button>
+          </form>
+          {% else %}
+          <form method="post" action="{% url 'dashboard:writes' %}" onsubmit="return confirm('Pause every write to the TMS now?');">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="pause">
+            <label class="muted">Reason (optional) <input type="text" name="reason" maxlength="300"></label>
+            <button type="submit" class="primary danger">Pause all writes</button>
+          </form>
+          {% endif %}
+        {% else %}
+          <p class="muted">Only an administrator can pause or resume writes.</p>
+        {% endif %}
+      </section>
+
+      {% if status.writes.supervised %}
+      <section class="panel" aria-label="Approvals">
+        <h2>Waiting for approval</h2>
+        <p class="muted">Approval is required (ATTACH_REQUIRE_APPROVAL). An invoice is sent in the next run only after an administrator approves it here. If the comparison changes before it is sent, it needs approving again.</p>
+        {% for item in approvals %}
+          <div class="approval">
+            <p><strong>{{ item.number|default:"(no number)" }}</strong> from {{ item.carrier|default:"unknown carrier" }}, shipment {{ item.shipment }}, {{ item.total }} {{ item.currency }} <span class="muted">({{ item.file }})</span></p>
+            <div class="table-wrap"><table>
+              <thead><tr><th>Field</th><th>Invoice</th><th>TMS</th><th>Result</th></tr></thead>
+              <tbody>{% for row in item.rows %}<tr><td>{{ row.field }}</td><td>{{ row.invoice }}</td><td>{{ row.turvo }}</td><td class="{% if row.result == 'pass' %}ok{% elif row.result == 'fail' %}bad{% endif %}">{{ row.result }}</td></tr>{% endfor %}</tbody>
+            </table></div>
+            {% for note in item.notes %}<p class="muted small-print">{{ note }}</p>{% endfor %}
+            {% if item.approved %}
+              <p class="good-text">Approved by {{ item.approved_by }}, {{ item.approved_at }}. It will be sent in the next run.</p>
+            {% elif admin %}
+              <form method="post" action="{% url 'dashboard:approve' item.id %}" class="actions">
+                {% csrf_token %}
+                <input type="hidden" name="fingerprint" value="{{ item.fingerprint }}">
+                <button type="submit" class="primary">Approve</button>
+              </form>
+            {% endif %}
+          </div>
+        {% empty %}
+          <p class="muted">Nothing is waiting for approval.</p>
+        {% endfor %}
+      </section>
+      {% endif %}
+
+      <div id="status">{% include "dashboard/_status.html" %}</div>
+    </div>
+    <div>
+      <section class="panel" aria-label="Connection status">
+        <h2>Connections</h2>
+        <div class="conn-grid">{% include "dashboard/_conn_items.html" %}</div>
+        {% include "dashboard/_conn_foot.html" %}
+      </section>
+      <section class="panel">
+        <h2>Schedule</h2>
+        <p class="muted">Times are Eastern. A schedule starts counting from the moment it is saved. Turn it off to run only when Run now is pressed.</p>
+        <form class="schedule" method="post" action="{% url 'dashboard:schedule' %}" style="margin-top:10px">
+          {% csrf_token %}
+          <label>How often
+            <select name="mode" {% if not admin %}disabled{% endif %}>
+              {% for value, label in schedule.modes %}<option value="{{ value }}" {% if value == schedule.mode %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+          </label>
+          <label>Every how many hours (1 to 24)
+            <input type="number" name="interval_hours" min="1" max="24" value="{{ schedule.interval_hours }}" {% if not admin %}disabled{% endif %}>
+          </label>
+          <label>Time of day, for once or twice a day
+            <input type="time" name="daily_time" value="{{ schedule.daily_time }}" {% if not admin %}disabled{% endif %}>
+          </label>
+          <label>Second time, for twice a day
+            <input type="time" name="second_time" value="{{ schedule.second_time }}" {% if not admin %}disabled{% endif %}>
+          </label>
+          <label class="check"><input type="checkbox" name="weekdays_only" {% if schedule.weekdays_only %}checked{% endif %} {% if not admin %}disabled{% endif %}> Weekdays only (for once or twice a day)</label>
+          {% if admin %}<div><button type="submit" class="primary">Save schedule</button></div>{% else %}<p class="muted">Only an administrator can change the schedule.</p>{% endif %}
+          <p class="muted">{{ schedule.updated }}</p>
+        </form>
+      </section>
+    </div>
+  </div>
+</div></main>
+{% endblock %}

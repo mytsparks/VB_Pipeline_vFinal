@@ -1,0 +1,119 @@
+<section class="cards" aria-label="Pipeline status">
+  <div class="card">
+    <h2>Waiting in Uploads</h2>
+    {% if status.uploads and not status.uploads.unavailable %}
+      <p class="big">{{ status.uploads.waiting }}</p>
+      <p class="muted">new invoice file{{ status.uploads.waiting|pluralize }} not yet processed</p>
+      {% if status.uploads.attention %}<p class="muted">{{ status.uploads.attention }} more still in Uploads, needing attention</p>{% endif %}
+    {% else %}
+      <p class="big">-</p>
+      <p class="muted">{{ status.uploads.unavailable|default:"Not available." }}</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Right now</h2>
+    <p class="big state-{{ status.state.key }}">{% if status.state.key == "running" %}Running{% elif status.state.key == "requested" %}Starting{% else %}Idle{% endif %}</p>
+    <p class="muted">{{ status.state.text }}{% if status.state.by %} ({{ status.state.by }}){% endif %}</p>
+    {% if status.stuck %}<p class="warn">A run has been marked as running for over 2 hours. It probably stopped without finishing.</p>{% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Last run</h2>
+    {% if status.last %}
+      <p class="big state-{{ status.last.status_key }}">{{ status.last.status }}</p>
+      <p class="muted">{{ status.last.started }}{% if status.last.duration %}, {{ status.last.duration }}{% endif %}<br>{{ status.last.trigger }}{% if status.last.by %} by {{ status.last.by }}{% endif %}{% if status.last.dry_run %}, dry run{% endif %}</p>
+    {% else %}
+      <p class="big">-</p><p class="muted">No runs yet.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Next scheduled run</h2>
+    <p class="big small">{{ status.next_run|default:"-" }}</p>
+    <p class="muted">Schedule: {{ status.schedule_text }}</p>
+  </div>
+
+  <div class="card">
+    <h2>Claude spend today</h2>
+    <p class="big">{{ status.spend_today }}</p>
+    <p class="muted">Each run is capped at {{ status.spend_cap }}</p>
+  </div>
+
+  <div class="card">
+    <h2>Invoices today</h2>
+    <p class="big">{{ status.today.measured }}</p>
+    <p class="muted">{{ status.today.passed }} passed, {{ status.today.held }} held, {{ status.today.confirmed }} uploaded and confirmed{% if status.today.unconfirmed %}, {{ status.today.unconfirmed }} to check in Turvo{% endif %}</p>
+  </div>
+</section>
+
+{% if status.last %}
+<section class="panel">
+  <h2>Last run results</h2>
+  <ul class="counts">
+    <li><strong>{{ status.last.counts.fetched|default:0 }}</strong> fetched</li>
+    <li><strong>{{ status.last.counts.extracted|default:0 }}</strong> read by Claude</li>
+    <li><strong>{{ status.last.counts.sent|default:0 }}</strong> attached in the TMS</li>
+    <li><strong>{{ status.last.counts.moved|default:0 }}</strong> moved to Processed</li>
+    <li><strong>{{ status.last.counts.needs_review|default:0 }}</strong> need review</li>
+    <li><strong>{{ status.last.counts.skipped|default:0 }}</strong> skipped</li>
+  </ul>
+  <h3>Errors in the last run</h3>
+  {% if status.last.errors %}
+    <ul class="errors">{% for error in status.last.errors %}<li>{{ error }}</li>{% endfor %}</ul>
+  {% else %}
+    <p class="muted">None.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="panel">
+  <h2>Run now</h2>
+  <p class="muted">Processes every file currently in Uploads, using the {{ status.tms_mode|lower }} TMS, as far as the phase allows ({{ status.phase }}). Files that cannot be attached stay in Uploads and are listed in the needs manual review report.</p>
+  {% if not status.run_allowed %}
+    <button type="button" class="primary" disabled>Run now</button>
+    <p class="muted">The pipeline phase is {{ status.phase }}, so runs cannot start yet.</p>
+  {% elif admin %}
+    <form method="post" action="{% url 'dashboard:run_now' %}" onsubmit="return confirm('Run the pipeline now on the files in Uploads?');">
+      {% csrf_token %}
+      <button type="submit" class="primary" {% if status.busy %}disabled{% endif %}>{% if status.busy %}A run is in progress{% else %}Run now{% endif %}</button>
+    </form>
+  {% else %}
+    <button type="button" class="primary" disabled>Run now</button>
+    <p class="muted">Only an administrator can start a run.</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2>Recent runs</h2>
+  {% if status.recent %}
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Started</th><th>Result</th><th>Started by</th><th>Fetched</th><th>Attached</th><th>Moved</th><th>Reports</th></tr></thead>
+    <tbody>
+    {% for run in status.recent %}
+      <tr>
+        <td>{{ run.started }}</td>
+        <td><span class="pill state-{{ run.status_key }}">{{ run.status }}</span></td>
+        <td>{{ run.trigger }}{% if run.by %}, {{ run.by }}{% endif %}</td>
+        <td>{{ run.counts.fetched|default:0 }}</td>
+        <td>{{ run.counts.sent|default:0 }}</td>
+        <td>{{ run.counts.moved|default:0 }}</td>
+        <td>{% if run.all_report %}<a href="{{ run.all_report }}" target="_blank" rel="noopener">All invoices</a>{% endif %}{% if run.review_report %} <a href="{{ run.review_report }}" target="_blank" rel="noopener">Needs review</a>{% endif %}{% if not run.all_report and not run.review_report %}-{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+    <p class="muted">No runs yet.</p>
+  {% endif %}
+</section>
+
+{% if status.links %}
+<section class="panel">
+  <h2>Folders</h2>
+  <p class="links">{% for name, url in status.links.items %}<a href="{{ url }}" target="_blank" rel="noopener">{{ name }}</a>{% endfor %}</p>
+</section>
+{% endif %}
+<p class="muted asof">Updated {{ status.as_of }}</p>

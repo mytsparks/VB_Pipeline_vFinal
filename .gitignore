@@ -1,0 +1,56 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Data (real invoices and client data must never be committed)
+data/*
+!data/README.md
+!data/synthetic/
+
+# Database and caches
+*.sqlite3
+*.db
+.cache/
+logs/
+reports/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+
+# Wireframes
+wireframes/
+
+# Claude Code local settings
+.claude/settings.local.json
+
+
+# Invoice files and keys, in case one lands outside data/
+*.pdf
+*.jpg
+*.jpeg
+*.png
+*.tif
+*.tiff
+*.pem
+*.pfx
+*.key
+
+# Local tooling and clutter
+.claude/
+*.log
+.coverage
+htmlcov/
+~$*
+Thumbs.db

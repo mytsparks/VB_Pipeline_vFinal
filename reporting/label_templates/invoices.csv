@@ -1,0 +1,1 @@
+file_name,invoice_in_file,shipment_id,carrier_name,invoice_number,invoice_date,currency,total_amount,expected_outcome,expected_reasons,labeled_by,notes

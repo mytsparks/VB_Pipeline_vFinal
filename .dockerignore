@@ -1,0 +1,28 @@
+# Secrets and local settings never enter an image.
+.env
+.env.*
+
+# Real invoices and client data. Only the synthetic test files are kept.
+data/*
+!data/synthetic
+
+# Local databases, reports, logs and caches
+*.sqlite3
+*.db
+reports
+logs
+.cache
+__pycache__
+*.pyc
+
+# Tooling, history and documents that the job does not need
+.git
+.githooks
+.claude
+.venv
+venv
+.vscode
+.idea
+docs
+wireframes
+*.docx
